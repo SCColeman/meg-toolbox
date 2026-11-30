@@ -84,7 +84,7 @@ def remove_noisy_channels(
                                                fmin=f_band[0], fmax=f_band[1],
                                                n_fft=int(2*raw.info['sfreq']),
                                                verbose=False)
-    variances = np.mean(noise, 1)
+    variances = np.mean(10*np.log10(noise), 1)
     outliers = is_outlier(variances, z_threshold, only_positive=only_upper)
     bad_chans = [raw.ch_names[i] for i in range(len(raw.ch_names)) if outliers[i]]
     raw.info['bads'] += bad_chans
@@ -98,22 +98,23 @@ def remove_noisy_channels(
     
     return raw
 
-def remove_kurtotic_channels(raw, f_band=(1,45), max_k=50):
+def remove_kurtotic_channels(raw, f_band=(1,45), max_k=50, drop=True):
     
     """
     Remove noisy channels based on kurtosis.
     """
     
-    print('Detecting dead channels...')
+    print('Detecting bad channels...')
     raw = raw.copy()
-    raw.filter(f_band[0], f_band[1])
-    k_data = kurtosis(raw.get_data(), axis=-1)
+    raw_filt = raw.copy().filter(f_band[0], f_band[1], verbose=False)
+    k_data = kurtosis(raw_filt.get_data(), axis=-1)
     outliers = k_data > max_k
     bad_chans = [raw.ch_names[i] for i in range(len(raw.ch_names)) if outliers[i]]
     raw.info['bads'] += bad_chans
     raw.info['bads'] = [str(inst) for inst in raw.info['bads']]
 
-    raw.drop_channels(raw.info['bads'])
+    if drop==True:
+        raw.drop_channels(raw.info['bads'])
     
     print('Finished!')
     print(f'Removed {len(bad_chans)} channels')
